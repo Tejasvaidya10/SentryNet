@@ -17,7 +17,15 @@ dependencies = [
     "scikit-learn>=1.9.0",
     "scipy>=1.17.1",
     "xgboost>=3.2.0",
+    "mlflow>=3.18,<3.19",
+    "boto3>=1.34",
+    "kaggle>=1.7",
 ]
+
+[project.scripts]
+sentrynet-fetch = "sentrynet.pipeline:fetch"
+sentrynet-features = "sentrynet.pipeline:features"
+sentrynet-train = "sentrynet.pipeline:train"
 
 [build-system]
 requires = ["uv_build>=0.11.2,<0.12.0"]

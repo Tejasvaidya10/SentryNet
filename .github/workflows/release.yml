@@ -1,0 +1,18 @@
+name: release
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  modelguard:
+    uses: Tejasvaidya10/modelguard/.github/workflows/release.yml@v0.2
+    with:
+      manifest: model.yaml
+    secrets:
+      KAGGLE_USERNAME: ${{ secrets.KAGGLE_USERNAME }}
+      KAGGLE_KEY: ${{ secrets.KAGGLE_KEY }}
