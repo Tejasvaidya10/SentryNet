@@ -1,0 +1,38 @@
+# ModelGuard onboarding manifest. ModelGuard fetches the data, runs the
+# commands below, splits off a holdout these commands never see, and computes
+# every gated metric itself. See https://github.com/Tejasvaidya10/modelguard
+model:
+  name: sentrynet-fraud
+  version: 1.0.0
+  owner: tejas.vaidya
+  validator: independent-reviewer   # must differ from owner
+  intended_use: "Real-time card transaction fraud scoring"
+  out_of_scope: "Credit decisioning, AML case prioritization"
+  risk_tier: 1                       # 1 = high impact, 3 = low
+
+data:
+  training_dataset: kaggle://competitions/ieee-fraud-detection
+  dataset_hash: "sha256:25dde66cbdc57ed080f32e16bfac73200d6edeb92e0b92bc002defb03dd85ce5"
+  contains_pii: false
+
+requirements:
+  min_auc: 0.85
+  max_psi: 0.10
+  max_latency_ms_p95: 150
+  min_recall: 0.60
+  fairness_checks: [approval_rate_parity]
+
+monitoring:
+  drift_metric: psi
+  alert_threshold: 0.25
+  rollback_on_alert: true
+
+training:
+  fetch: uv run sentrynet-fetch
+  features: uv run sentrynet-features
+  train: uv run sentrynet-train
+
+evaluation:
+  label_column: isFraud
+  split: {method: temporal, time_column: TransactionDT, train_fraction: 0.7}
+  fairness_segment_column: card6
