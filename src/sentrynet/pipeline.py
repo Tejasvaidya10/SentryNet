@@ -82,7 +82,12 @@ def features() -> None:
 
 
 def feature_columns(columns: Iterable[str]) -> list[str]:
-    """Notebook 03 cell 5's feature list, in the same order."""
+    """Notebook 03 cell 5's feature list, in the same order, minus the community ids.
+
+    A community id is a label, not a quantity: its value depends on the order
+    Louvain visits nodes, and communities first seen later get new ones. The
+    label-free graph features (degree, component size, clustering) stay.
+    """
     columns = list(columns)
     raw_numeric_cols = (
         [c for c in columns if c.startswith("V")]
@@ -92,7 +97,8 @@ def feature_columns(columns: Iterable[str]) -> list[str]:
     )
     graph_stat_cols = [
         c for c in columns
-        if c.startswith("device_fingerprint_") or c.startswith("card_entity_id_")
+        if (c.startswith("device_fingerprint_") or c.startswith("card_entity_id_"))
+        and not c.endswith("_community_id")
     ]
     return (
         ["TransactionAmt", "dist1", "dist2", "velocity_1h", "time_since_last",
