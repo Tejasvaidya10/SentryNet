@@ -25,7 +25,7 @@ from sentrynet.features.merchant_risk import MerchantRiskEncoder
 from sentrynet.features.recency import time_since_last
 from sentrynet.features.velocity import transaction_velocity
 from sentrynet.graph.build import build_bipartite_graph
-from sentrynet.graph.features import extract_entity_features
+from sentrynet.graph.features import LOUVAIN_SEED, extract_entity_features
 from sentrynet.graph.fingerprint import (
     build_card_entity_ids,
     build_device_fingerprints,
@@ -33,7 +33,7 @@ from sentrynet.graph.fingerprint import (
 )
 from sentrynet.graph.join import transaction_entity_features
 from sentrynet.modeling.evaluate import select_threshold_by_cost
-from sentrynet.modeling.train import train_model
+from sentrynet.modeling.train import XGB_RANDOM_STATE, train_model
 
 COMPETITION = "ieee-fraud-detection"
 RAW_FILES = ("train_transaction.csv", "train_identity.csv")
@@ -82,7 +82,12 @@ def features() -> None:
 
 
 def feature_columns(columns: Iterable[str]) -> list[str]:
-    """Notebook 03 cell 5's feature list, in the same order."""
+    """Notebook 03 cell 5's feature list, in the same order, minus the community ids.
+
+    A community id is a label, not a quantity: its value depends on the order
+    Louvain visits nodes, and communities first seen later get new ones. The
+    label-free graph features (degree, component size, clustering) stay.
+    """
     columns = list(columns)
     raw_numeric_cols = (
         [c for c in columns if c.startswith("V")]
@@ -92,7 +97,8 @@ def feature_columns(columns: Iterable[str]) -> list[str]:
     )
     graph_stat_cols = [
         c for c in columns
-        if c.startswith("device_fingerprint_") or c.startswith("card_entity_id_")
+        if (c.startswith("device_fingerprint_") or c.startswith("card_entity_id_"))
+        and not c.endswith("_community_id")
     ]
     return (
         ["TransactionAmt", "dist1", "dist2", "velocity_1h", "time_since_last",
@@ -121,6 +127,18 @@ def _fit(df: pd.DataFrame, columns: list[str]):
     return encoder, model
 
 
+def model_metadata(threshold: float) -> dict:
+    """What ModelGuard reads from the logged model, plus the seeds that make training repeatable."""
+    return {
+        "decision_threshold": round(float(threshold), 4),
+        "threshold_selection": {
+            "method": "min_expected_cost", "cost_fp": COST_FP, "cost_fn": COST_FN,
+            "selected_on": "last 20% of the training data by TransactionDT",
+        },
+        "seeds": {"louvain": LOUVAIN_SEED, "xgboost_random_state": XGB_RANDOM_STATE},
+    }
+
+
 def train() -> None:
     df = pd.read_parquet(os.environ["MODELGUARD_TRAIN_PATH"])
     columns = feature_columns(df.columns)
@@ -139,13 +157,7 @@ def train() -> None:
         info = mlflow.pyfunc.log_model(
             name="model",
             python_model=FraudModel(encoder, model, columns),
-            metadata={
-                "decision_threshold": round(float(threshold), 4),
-                "threshold_selection": {
-                    "method": "min_expected_cost", "cost_fp": COST_FP, "cost_fn": COST_FN,
-                    "selected_on": "last 20% of the training data by TransactionDT",
-                },
-            },
+            metadata=model_metadata(threshold),
             pip_requirements=["mlflow", "xgboost", "pandas", "scikit-learn"],
         )
     Path(os.environ["MODELGUARD_MODEL_URI_FILE"]).write_text(info.model_uri)

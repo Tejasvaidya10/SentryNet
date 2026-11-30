@@ -1,6 +1,8 @@
 import pandas as pd
 import xgboost as xgb
 
+XGB_RANDOM_STATE = 42
+
 
 def compute_scale_pos_weight(y: pd.Series) -> float:
     positive = int(y.sum())
@@ -16,7 +18,7 @@ def train_model(
     model_params = {
         "scale_pos_weight": compute_scale_pos_weight(y),
         "eval_metric": "aucpr",
-        "random_state": 42,
+        "random_state": XGB_RANDOM_STATE,
     }
     if params:
         model_params.update(params)
