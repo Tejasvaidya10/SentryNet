@@ -3,7 +3,7 @@
 # every gated metric itself. See https://github.com/Tejasvaidya10/modelguard
 model:
   name: sentrynet-fraud
-  version: 1.0.0
+  version: 1.0.1
   owner: tejas.vaidya
   validator: independent-reviewer   # must differ from owner
   intended_use: "Real-time card transaction fraud scoring"
