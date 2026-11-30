@@ -104,7 +104,8 @@ def feature_columns(columns: Iterable[str]) -> list[str]:
         ["TransactionAmt", "dist1", "dist2", "velocity_1h", "time_since_last",
          "addr_changed", "merchant_risk"]
         + graph_stat_cols
-        + raw_numeric_cols
+        # [demo] raw_numeric_cols (V*, C*, D*, card1-5, addr1-2) removed on purpose
+        # to show ModelGuard denying a weaker model. Never merge.
     )
 
 
