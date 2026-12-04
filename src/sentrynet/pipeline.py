@@ -124,9 +124,9 @@ def fit_features(raw_dir: Path, state_dir: Path) -> pd.DataFrame:
     graph_features = transaction_entity_features(df, entity_cols=ENTITY_COLS, entity_features=entity_features)
 
     state_dir = Path(state_dir)
-    entity_type, entity_value = zip(*((key[1], key[2]) for key in entity_features["entity_key"])) or ((), ())
+    keys = entity_features["entity_key"]  # ("entity", column, value): parquet can't hold tuples
     entity_features.drop(columns=["entity_key"]).assign(
-        entity_type=list(entity_type), entity_value=list(entity_value)
+        entity_type=[k[1] for k in keys], entity_value=[k[2] for k in keys]
     ).to_parquet(state_dir / ENTITY_STATE, index=False)
     (state_dir / FINGERPRINT_STATE).write_text(json.dumps(sorted(high_frequency)))
     df[HISTORY_COLS].to_parquet(state_dir / HISTORY_STATE, index=False)
