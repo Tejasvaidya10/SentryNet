@@ -1,9 +1,10 @@
-# ModelGuard onboarding manifest. ModelGuard fetches the data, runs the
-# commands below, splits off a holdout these commands never see, and computes
-# every gated metric itself. See https://github.com/Tejasvaidya10/modelguard
+# ModelGuard onboarding manifest. ModelGuard fetches the data, splits it by
+# time before the feature commands run (they see holdout rows only without
+# labels), runs the commands below, and computes every gated metric itself on
+# that holdout. See https://github.com/Tejasvaidya10/modelguard
 model:
   name: sentrynet-fraud
-  version: 1.1.0
+  version: 1.2.0
   owner: tejas.vaidya
   validator: independent-reviewer   # must differ from owner
   intended_use: "Real-time card transaction fraud scoring"
@@ -14,6 +15,9 @@ data:
   training_dataset: kaggle://competitions/ieee-fraud-detection
   dataset_hash: "sha256:25dde66cbdc57ed080f32e16bfac73200d6edeb92e0b92bc002defb03dd85ce5"
   contains_pii: false
+  event_table: {file: train_transaction.csv, key: TransactionID}
+  joined_tables:
+    - {file: train_identity.csv, key: TransactionID}
 
 requirements:
   min_auc: 0.85
@@ -29,7 +33,9 @@ monitoring:
 
 training:
   fetch: uv run sentrynet-fetch
-  features: uv run sentrynet-features
+  features:
+    fit: uv run sentrynet-features fit
+    transform: uv run sentrynet-features transform
   train: uv run sentrynet-train
 
 evaluation:

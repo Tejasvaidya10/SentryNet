@@ -61,8 +61,19 @@ def build_card_entity_ids(
     return "card:" + base + "|origin:" + origin_bucket
 
 
-def cap_high_frequency_entities(entity_values: pd.Series, max_count: int = 1000) -> pd.Series:
+def high_frequency_values(entity_values: pd.Series, max_count: int = 1000) -> set:
+    """The entity values shared by more than max_count transactions."""
+    counts = entity_values.value_counts()
+    return set(counts[counts > max_count].index)
+
+
+def cap_high_frequency_entities(
+    entity_values: pd.Series, max_count: int = 1000, high_frequency: set | None = None
+) -> pd.Series:
     """Null out entity values shared by more than max_count transactions.
+
+    With `high_frequency` (a set fitted on training rows), mask exactly those
+    values and count nothing, so a transform never depends on other rows.
 
     An entity that generic is far more likely to be a common, unremarkable
     signature (e.g. a popular "Windows + Chrome" combination) than a
@@ -71,6 +82,6 @@ def cap_high_frequency_entities(entity_values: pd.Series, max_count: int = 1000)
     intractable, since projection cost scales with the square of each
     entity's degree.
     """
-    counts = entity_values.value_counts()
-    high_frequency = counts[counts > max_count].index
+    if high_frequency is None:
+        high_frequency = high_frequency_values(entity_values, max_count)
     return entity_values.where(~entity_values.isin(high_frequency))

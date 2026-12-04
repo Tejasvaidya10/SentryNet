@@ -110,3 +110,18 @@ def test_cap_high_frequency_entities_nulls_only_values_above_threshold():
     assert result[:5].isna().all()
     assert (result[5:7] == "rare").all()
     assert (result[7:9] == "also_rare").all()
+
+
+def test_high_frequency_values_are_those_above_the_cap():
+    from sentrynet.graph.fingerprint import high_frequency_values
+
+    values = pd.Series(["x"] * 3 + ["y"] * 2 + [np.nan] * 5)
+    assert high_frequency_values(values, max_count=2) == {"x"}
+
+
+def test_cap_with_a_fitted_set_masks_exactly_that_set():
+    values = pd.Series(["x"] + ["y"] * 2000 + [np.nan])
+    result = cap_high_frequency_entities(values, high_frequency={"x"})
+    assert pd.isna(result.iloc[0])
+    assert (result.iloc[1:2001] == "y").all()
+    assert pd.isna(result.iloc[2001])

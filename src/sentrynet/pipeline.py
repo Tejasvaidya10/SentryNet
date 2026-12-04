@@ -1,13 +1,16 @@
-"""Entry points for ModelGuard's release pipeline: fetch, build features, train.
+"""Entry points for ModelGuard's release pipeline: fetch, build features (fit, transform), train.
 
 ModelGuard runs these with paths it chooses (MODELGUARD_* environment
-variables), does the train/holdout split itself, and computes every gated
-metric itself. The train step never sees the holdout: it picks its decision
-threshold on its own training data and logs it with the model.
+variables), splits the raw data by time itself, and computes every gated
+metric itself. `features fit` sees only the training period and saves what it
+learned; `features transform` builds holdout features (no labels) from that
+state and each row's own past. The train step never sees the holdout: it
+picks its decision threshold on its own training data and logs it with the model.
 """
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -30,14 +33,25 @@ from sentrynet.graph.fingerprint import (
     build_card_entity_ids,
     build_device_fingerprints,
     cap_high_frequency_entities,
+    high_frequency_values,
 )
 from sentrynet.graph.join import transaction_entity_features
 from sentrynet.modeling.evaluate import select_threshold_by_cost
+from sentrynet.modeling.scoring import DEFAULT_ENTITY_FEATURE_FALLBACK
 from sentrynet.modeling.train import XGB_RANDOM_STATE, train_model
 
 COMPETITION = "ieee-fraud-detection"
 RAW_FILES = ("train_transaction.csv", "train_identity.csv")
 COST_FP, COST_FN = 5.0, 100.0
+
+ENTITY_COLS = ("device_fingerprint", "card_entity_id")
+HISTORY_COLS = ["card_entity_id", "TransactionDT", "addr1", "addr2"]
+# A new entity in the holdout is scored the way SentryNet's scoring path scores one.
+# Community ids are labels, not quantities, so they are left out (see feature_columns).
+UNSEEN_ENTITY = {k: v for k, v in DEFAULT_ENTITY_FEATURE_FALLBACK.items() if k != "community_id"}
+ENTITY_STATE = "entity_features.parquet"
+FINGERPRINT_STATE = "high_frequency_fingerprints.json"
+HISTORY_STATE = "history.parquet"
 
 
 def fetch() -> None:
@@ -77,8 +91,84 @@ def build_features(raw_dir: Path) -> pd.DataFrame:
     return pd.concat([df, graph_features], axis=1)
 
 
+def _load(raw_dir: Path, *, require_label: bool) -> pd.DataFrame:
+    return load_transactions(
+        raw_dir / "train_transaction.csv", raw_dir / "train_identity.csv", require_label=require_label
+    )
+
+
+def _backward_features(df: pd.DataFrame) -> pd.DataFrame:
+    """Velocity, time since last and address change: each row looks only at earlier rows of its card."""
+    return pd.DataFrame({
+        "velocity_1h": transaction_velocity(df, "card_entity_id", "TransactionDT", 3600),
+        "time_since_last": time_since_last(df, "card_entity_id", "TransactionDT"),
+        "addr_changed": addr_change_flag(df, "card_entity_id", "TransactionDT"),
+    }, index=df.index)
+
+
+def fit_features(raw_dir: Path, state_dir: Path) -> pd.DataFrame:
+    """build_features on the training period, saving what transform needs into state_dir.
+
+    The graph and the high-frequency fingerprint set come from training rows
+    only. Community ids are left out of the entity table, so no output has them.
+    """
+    df = _load(raw_dir, require_label=True)
+    df["card_entity_id"] = build_card_entity_ids(df)
+    df = df.join(_backward_features(df))
+
+    fingerprints = build_device_fingerprints(df)
+    high_frequency = high_frequency_values(fingerprints)
+    df["device_fingerprint"] = cap_high_frequency_entities(fingerprints, high_frequency=high_frequency)
+    g = build_bipartite_graph(df, transaction_id_col="TransactionID", entity_cols=ENTITY_COLS)
+    entity_features = extract_entity_features(g).drop(columns=["community_id"])
+    graph_features = transaction_entity_features(df, entity_cols=ENTITY_COLS, entity_features=entity_features)
+
+    state_dir = Path(state_dir)
+    keys = entity_features["entity_key"]  # ("entity", column, value): parquet can't hold tuples
+    entity_features.drop(columns=["entity_key"]).assign(
+        entity_type=[k[1] for k in keys], entity_value=[k[2] for k in keys]
+    ).to_parquet(state_dir / ENTITY_STATE, index=False)
+    (state_dir / FINGERPRINT_STATE).write_text(json.dumps(sorted(high_frequency)))
+    df[HISTORY_COLS].to_parquet(state_dir / HISTORY_STATE, index=False)
+    return pd.concat([df, graph_features], axis=1)
+
+
+def _entity_table(state_dir: Path) -> pd.DataFrame:
+    table = pd.read_parquet(state_dir / ENTITY_STATE)
+    keys = list(zip(["entity"] * len(table), table["entity_type"], table["entity_value"]))
+    stats = table.drop(columns=["entity_type", "entity_value"])
+    return pd.concat([pd.DataFrame({"entity_key": keys}), stats], axis=1)
+
+
+def transform_features(raw_dir: Path, state_dir: Path) -> pd.DataFrame:
+    """Holdout features from the fitted state and each row's own past; never refits, never writes state."""
+    state_dir = Path(state_dir)
+    df = _load(raw_dir, require_label=False)
+    df["card_entity_id"] = build_card_entity_ids(df)
+
+    # Backward-looking features over the training history then these rows, kept for these rows.
+    history = pd.read_parquet(state_dir / HISTORY_STATE)
+    combined = pd.concat([history, df[HISTORY_COLS]], ignore_index=True)
+    backward = _backward_features(combined).iloc[len(history):]
+    df = df.join(backward.set_axis(df.index))
+
+    high_frequency = set(json.loads((state_dir / FINGERPRINT_STATE).read_text()))
+    df["device_fingerprint"] = cap_high_frequency_entities(build_device_fingerprints(df), high_frequency=high_frequency)
+    graph_features = transaction_entity_features(
+        df, entity_cols=ENTITY_COLS, entity_features=_entity_table(state_dir), fallback=UNSEEN_ENTITY
+    )
+    return pd.concat([df, graph_features], axis=1)
+
+
 def features() -> None:
-    build_features(Path(os.environ["MODELGUARD_RAW_DIR"])).to_parquet(os.environ["MODELGUARD_FEATURES_PATH"])
+    """`sentrynet-features fit|transform`, with ModelGuard's paths."""
+    action = sys.argv[1] if len(sys.argv) > 1 else ""
+    if action not in ("fit", "transform"):
+        sys.exit(f"usage: sentrynet-features fit|transform (got {action!r})")
+    raw_dir = Path(os.environ["MODELGUARD_RAW_DIR"])
+    state_dir = Path(os.environ["MODELGUARD_FEATURE_STATE_DIR"])
+    build = fit_features if action == "fit" else transform_features
+    build(raw_dir, state_dir).to_parquet(os.environ["MODELGUARD_FEATURES_PATH"], index=False)
 
 
 def feature_columns(columns: Iterable[str]) -> list[str]:

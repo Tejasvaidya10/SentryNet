@@ -26,3 +26,17 @@ def test_feature_columns_leave_out_community_ids():
     for kept in ("degree", "component_size", "clustering_coeff"):
         assert f"card_entity_id_{kept}" in selected
         assert f"device_fingerprint_{kept}" in selected
+
+
+def test_features_rejects_an_unknown_action(monkeypatch, capsys):
+    import sys
+
+    import pytest
+
+    from sentrynet.pipeline import features
+
+    monkeypatch.setattr(sys, "argv", ["sentrynet-features", "refit"])
+    with pytest.raises(SystemExit) as exit_info:
+        features()
+    assert exit_info.value.code not in (0, None)
+    assert "usage" in str(exit_info.value.code) + capsys.readouterr().err
