@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   modelguard:
-    uses: Tejasvaidya10/modelguard/.github/workflows/release.yml@v0.2
+    uses: Tejasvaidya10/modelguard/.github/workflows/release.yml@v0.3
     with:
       manifest: model.yaml
     secrets:
