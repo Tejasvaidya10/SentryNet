@@ -7,7 +7,7 @@ def addr_change_flag(
     time_col: str,
     addr_cols: tuple[str, ...] = ("addr1", "addr2"),
 ) -> pd.Series:
-    sorted_df = df.sort_values(time_col)
+    sorted_df = df.sort_values(time_col, kind="mergesort")  # stable: ties keep file order
     changed = pd.Series(False, index=sorted_df.index)
     for col in addr_cols:
         prev = sorted_df.groupby(entity_col)[col].shift()
