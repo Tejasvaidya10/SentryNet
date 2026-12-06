@@ -1,0 +1,172 @@
+{
+  "generated": "2026-12-05",
+  "code_commit": "0314b6c",
+  "src_changed_since_commit": false,
+  "features_parquet_sha256": "d9fdabe307b6af8945141312770afd72f8a0a9757876e8179531ddf5b01d4b6c",
+  "versions": {
+    "pandas": "3.0.5",
+    "numpy": "2.4.6",
+    "xgboost": "3.2.0",
+    "scikit-learn": "1.9.0"
+  },
+  "cost_model": {
+    "false_positive": 5.0,
+    "false_negative": 100.0,
+    "assumed": true
+  },
+  "data": {
+    "rows": 590540,
+    "feature_table_columns": 447,
+    "train_rows": 413378,
+    "test_rows": 177162,
+    "test_fraud_rate": 0.0346,
+    "test_frauds": 6125,
+    "test_fraud_dollars": 966516.11,
+    "cost_flagging_nothing": 612500.0
+  },
+  "entities": {
+    "card_entities": 248438,
+    "device_fingerprints_after_cap": 5386,
+    "share_with_device_fingerprint": 0.0714,
+    "addr_changed_true_rows": 0
+  },
+  "features": {
+    "model_features": 387,
+    "graph_features": [
+      "device_fingerprint_degree",
+      "device_fingerprint_component_size",
+      "device_fingerprint_clustering_coeff",
+      "card_entity_id_degree",
+      "card_entity_id_component_size",
+      "card_entity_id_clustering_coeff"
+    ],
+    "community_id_columns_in_table": [
+      "device_fingerprint_community_id",
+      "card_entity_id_community_id"
+    ]
+  },
+  "baseline_9_features": {
+    "n_features": 9,
+    "pr_auc": 0.1667,
+    "roc_auc": 0.7862,
+    "pr_auc_over_base_rate": 4.82,
+    "pipeline_threshold": {
+      "threshold": 0.43,
+      "recall": 0.6668,
+      "precision": 0.0911,
+      "flag_rate": 0.2529,
+      "fraud_dollars_caught_share": 0.6656,
+      "false_positives": 40727,
+      "false_negatives": 2041,
+      "cost": 407735.0
+    },
+    "test_picked_threshold": {
+      "threshold": 0.5,
+      "recall": 0.594,
+      "precision": 0.1064,
+      "flag_rate": 0.1931,
+      "fraud_dollars_caught_share": 0.594,
+      "false_positives": 30566,
+      "false_negatives": 2487,
+      "cost": 401530.0
+    }
+  },
+  "model": {
+    "n_features": 387,
+    "pr_auc": 0.5022,
+    "roc_auc": 0.8798,
+    "pr_auc_over_base_rate": 14.53,
+    "pipeline_threshold": {
+      "threshold": 0.34,
+      "recall": 0.7585,
+      "precision": 0.1547,
+      "flag_rate": 0.1695,
+      "fraud_dollars_caught_share": 0.7796,
+      "false_positives": 25382,
+      "false_negatives": 1479,
+      "cost": 274810.0
+    },
+    "test_picked_threshold": {
+      "threshold": 0.4,
+      "recall": 0.7221,
+      "precision": 0.1848,
+      "flag_rate": 0.1351,
+      "fraud_dollars_caught_share": 0.7414,
+      "false_positives": 19509,
+      "false_negatives": 1702,
+      "cost": 267745.0
+    },
+    "threshold_0.5": {
+      "threshold": 0.5,
+      "recall": 0.657,
+      "precision": 0.2412,
+      "flag_rate": 0.0942,
+      "fraud_dollars_caught_share": 0.6659,
+      "false_positives": 12657,
+      "false_negatives": 2101,
+      "cost": 273385.0
+    },
+    "top_features": [
+      "V258",
+      "V70",
+      "V294",
+      "V91",
+      "V201"
+    ],
+    "graph_feature_importance_rank": {
+      "device_fingerprint_degree": 117,
+      "device_fingerprint_component_size": 163,
+      "device_fingerprint_clustering_coeff": 332,
+      "card_entity_id_degree": 65,
+      "card_entity_id_component_size": 41,
+      "card_entity_id_clustering_coeff": 329
+    }
+  },
+  "graph_ablation": {
+    "with_graph": {
+      "n_features": 387,
+      "pr_auc": 0.5022,
+      "roc_auc": 0.8798
+    },
+    "without_graph": {
+      "n_features": 381,
+      "pr_auc": 0.5086,
+      "roc_auc": 0.8772,
+      "pr_auc_over_base_rate": 14.71
+    }
+  },
+  "smote_comparison": {
+    "smote_pr_auc": 0.4838,
+    "class_weighting_pr_auc": 0.5022
+  },
+  "sensitivity_to_tie_order": {
+    "rows_tied_on_card_and_time": 132,
+    "time_since_last_rows_changed": 40,
+    "model_with_old_tie_order": {
+      "n_features": 387,
+      "pr_auc": 0.5023,
+      "roc_auc": 0.8799,
+      "pr_auc_over_base_rate": 14.53,
+      "pipeline_threshold": {
+        "threshold": 0.35,
+        "recall": 0.7481,
+        "precision": 0.1606,
+        "flag_rate": 0.161,
+        "fraud_dollars_caught_share": 0.7479,
+        "false_positives": 23945,
+        "false_negatives": 1543,
+        "cost": 274025.0
+      },
+      "test_picked_threshold": {
+        "threshold": 0.44,
+        "recall": 0.6949,
+        "precision": 0.2078,
+        "flag_rate": 0.1156,
+        "fraud_dollars_caught_share": 0.6992,
+        "false_positives": 16228,
+        "false_negatives": 1869,
+        "cost": 268040.0
+      }
+    }
+  }
+}
