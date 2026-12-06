@@ -152,31 +152,18 @@ def main() -> None:
                 "if DATA_AVAILABLE:\n"
                 "    from sentrynet.data.split import temporal_split\n"
                 "    from sentrynet.features.merchant_risk import MerchantRiskEncoder\n"
-                "    from sentrynet.modeling.train import train_model\n\n"
+                "    from sentrynet.modeling.train import train_model\n"
+                "    from sentrynet.pipeline import feature_columns\n\n"
                 '    train_df, test_df = temporal_split(df, time_col="TransactionDT")\n\n'
                 '    risk_encoder = MerchantRiskEncoder(category_col="ProductCD").fit(train_df)\n'
                 "    train_df = train_df.assign(merchant_risk=risk_encoder.transform(train_df))\n"
                 "    test_df = test_df.assign(merchant_risk=risk_encoder.transform(test_df))\n\n"
-                "    # Vesta's anonymized engineered features (V1-V339) and count/day-delta\n"
-                "    # features (C1-C14, D1-D15) carry most of the raw signal in this dataset;\n"
-                "    # pull them in programmatically rather than hand-listing hundreds of names.\n"
-                '    raw_numeric_cols = (\n'
-                '        [c for c in df.columns if c.startswith("V")]\n'
-                '        + [c for c in df.columns if c.startswith("C") and c[1:].isdigit()]\n'
-                '        + [c for c in df.columns if c.startswith("D") and c[1:].isdigit()]\n'
-                '        + ["card1", "card2", "card3", "card5", "addr1", "addr2"]\n'
-                "    )\n"
-                "    # All four graph stats per entity type, not just degree.\n"
-                '    graph_stat_cols = [\n'
-                '        c for c in df.columns\n'
-                '        if c.startswith("device_fingerprint_") or c.startswith("card_entity_id_")\n'
-                "    ]\n"
-                '    feature_cols = (\n'
-                '        ["TransactionAmt", "dist1", "dist2", "velocity_1h", "time_since_last",\n'
-                '         "addr_changed", "merchant_risk"]\n'
-                "        + graph_stat_cols\n"
-                "        + raw_numeric_cols\n"
-                "    )\n"
+                "    # The release pipeline's feature list: the base and graph features plus\n"
+                "    # Vesta's V1-V339, C1-C14, D1-D15 and the card/address fields, selected\n"
+                "    # by name pattern. Louvain community ids are left out because they are\n"
+                "    # labels, not quantities (see sentrynet.pipeline.feature_columns).\n"
+                "    feature_cols = feature_columns(df.columns)\n"
+                '    print("Features:", len(feature_cols))\n'
                 '    model = train_model(train_df[feature_cols], train_df["isFraud"])',
             ),
             (
