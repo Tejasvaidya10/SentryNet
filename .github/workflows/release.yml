@@ -10,7 +10,14 @@ permissions:
 
 jobs:
   modelguard:
-    uses: Tejasvaidya10/modelguard/.github/workflows/release.yml@v0.3
+    # Only ModelGuard's audit job uses write, and only on push to main.
+    permissions:
+      contents: write
+    # One run per ref at a time, so main runs decide and log in turn.
+    concurrency:
+      group: modelguard-${{ github.ref }}
+      cancel-in-progress: false
+    uses: Tejasvaidya10/modelguard/.github/workflows/release.yml@v0.4
     with:
       manifest: model.yaml
     secrets:
